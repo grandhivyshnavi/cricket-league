@@ -99,11 +99,11 @@ export interface TeamRegistration {
   teamName: string
   email: string
   contactPhone: string
-  addressLine1: string
+  addressLine1: string | null
   addressLine2: string | null
-  city: string
-  state: string
-  pinCode: string
+  city: string | null
+  state: string | null
+  pinCode: string | null
   /** Object path in the private `team-photos` bucket. */
   photoPath: string | null
   /** True while the photo upload has not been confirmed (incomplete submission). */

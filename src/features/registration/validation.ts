@@ -25,38 +25,23 @@ export interface RegistrationForm {
   teamName: string
   email: string
   contactPhone: string
-  addressLine1: string
-  addressLine2: string
-  city: string
-  state: string
-  pinCode: string
   players: PlayerEntry[]
 }
 
 export type TeamField = Exclude<keyof RegistrationForm, 'players'>
 export type PlayerField = `players.${number}.${keyof PlayerEntry}`
-export type FieldKey = TeamField | PlayerField | 'photo'
+export type FieldKey = TeamField | PlayerField
 export type FormErrors = Partial<Record<FieldKey, string>>
 
 /** Order used to focus the first invalid field after a failed submit.
  *  Player count is variable so we build this dynamically in validateRegistration. */
-export const FIELD_ORDER_BASE: FieldKey[] = [
-  'teamName',
-  'email',
-  'contactPhone',
-  'addressLine1',
-  'addressLine2',
-  'city',
-  'state',
-  'pinCode',
-  'photo',
-]
+export const FIELD_ORDER_BASE: FieldKey[] = ['teamName', 'email', 'contactPhone']
 
 export function fieldOrderForPlayers(count: number): FieldKey[] {
   const playerFields = Array.from({ length: count }, (_, i) =>
     [`players.${i}.name`, `players.${i}.phone`] as PlayerField[],
   ).flat()
-  return ['teamName', ...playerFields, 'email', 'contactPhone', 'addressLine1', 'addressLine2', 'city', 'state', 'pinCode', 'photo']
+  return ['teamName', ...playerFields, 'email', 'contactPhone']
 }
 
 /** Legacy alias kept for components that read FIELD_ORDER at module level.
@@ -68,11 +53,6 @@ export function emptyRegistrationForm(): RegistrationForm {
     teamName: '',
     email: '',
     contactPhone: '',
-    addressLine1: '',
-    addressLine2: '',
-    city: '',
-    state: '',
-    pinCode: '',
     players: Array.from({ length: INITIAL_PLAYER_ROWS }, () => ({ name: '', phone: '' })),
   }
 }
@@ -119,7 +99,7 @@ function mobileError(value: string, label: string) {
   return isIndianMobile(value) ? null : 'Enter a valid 10-digit Indian mobile number (starts with 6–9).'
 }
 
-export function validateField(key: Exclude<FieldKey, 'photo'>, form: RegistrationForm): string | null {
+export function validateField(key: FieldKey, form: RegistrationForm): string | null {
   const player = /^players\.(\d+)\.(name|phone)$/.exec(key)
   if (player) {
     const index = Number(player[1])
@@ -141,17 +121,6 @@ export function validateField(key: Exclude<FieldKey, 'photo'>, form: Registratio
     }
     case 'contactPhone':
       return mobileError(form.contactPhone, 'Team contact number')
-    case 'addressLine1':
-      return lengthError(form.addressLine1, 'Address', 3, 120)
-    case 'addressLine2':
-      return cleanText(form.addressLine2).length > 120 ? 'Address line 2 must be at most 120 characters.' : null
-    case 'city':
-      return lengthError(form.city, 'City', 2, 60)
-    case 'state':
-      return cleanText(form.state) ? null : 'Select a state.'
-    case 'pinCode':
-      if (!form.pinCode.trim()) return 'PIN code is required.'
-      return isIndianPin(form.pinCode) ? null : 'Enter a valid 6-digit PIN code.'
   }
   return null
 }
@@ -160,7 +129,6 @@ export function validateRegistration(form: RegistrationForm): FormErrors {
   const errors: FormErrors = {}
   const dynamicFieldOrder = fieldOrderForPlayers(form.players.length)
   for (const key of dynamicFieldOrder) {
-    if (key === 'photo') continue
     const error = validateField(key, form)
     if (error) errors[key] = error
   }
@@ -221,11 +189,6 @@ export interface RegistrationSubmission {
     teamName: string
     email: string
     contactPhone: string
-    addressLine1: string
-    addressLine2: string | null
-    city: string
-    state: string
-    pinCode: string
   }
   players: { name: string; phone: string }[]
 }
@@ -242,11 +205,6 @@ export function toSubmission(form: RegistrationForm): RegistrationSubmission {
       teamName: cleanText(form.teamName),
       email: form.email.trim().toLowerCase(),
       contactPhone: normalizeIndianMobile(form.contactPhone),
-      addressLine1: cleanText(form.addressLine1),
-      addressLine2: cleanText(form.addressLine2) || null,
-      city: cleanText(form.city),
-      state: cleanText(form.state),
-      pinCode: form.pinCode.replace(/\s/g, ''),
     },
     players,
   }

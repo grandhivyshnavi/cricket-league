@@ -151,11 +151,18 @@ function RegistrationDialog({ registration, onClose, onChanged }: {
                 <a href={`tel:+91${r.contactPhone}`} className="tabular-nums hover:text-volt-300">{formatPhone(r.contactPhone)}</a>
               </InfoBlock>
               <InfoBlock icon={MapPin} title="Address">
-                <span>{r.addressLine1}</span>
-                {r.addressLine2 && <span>{r.addressLine2}</span>}
-                <span>
-                  {r.city}, {r.state} — <span className="tabular-nums">{r.pinCode}</span>
-                </span>
+                {r.addressLine1 ? (
+                  <>
+                    <span>{r.addressLine1}</span>
+                    {r.addressLine2 && <span>{r.addressLine2}</span>}
+                    <span>
+                      {r.city && r.state ? `${r.city}, ${r.state}` : r.city ?? r.state}
+                      {r.pinCode && ` — ${r.pinCode}`}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-fog-500">Not provided</span>
+                )}
               </InfoBlock>
             </div>
 
@@ -320,9 +327,11 @@ export function RegistrationsTab() {
                     <tr key={r.id} className={tr}>
                       <td className={td}>
                         <p className="font-semibold text-fog-50">{r.teamName}</p>
-                        <p className="text-xs text-fog-500">
-                          {r.city}, {r.state}
-                        </p>
+                        {r.city && r.state && (
+                          <p className="text-xs text-fog-500">
+                            {r.city}, {r.state}
+                          </p>
+                        )}
                       </td>
                       <td className={td}>
                         <p className="flex items-center gap-1.5 text-fog-300">

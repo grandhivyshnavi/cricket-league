@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { photoContentType, photoExtension, type RegistrationSubmission } from '@/features/registration/validation'
+import type { RegistrationSubmission } from '@/features/registration/validation'
 import { supabase } from '@/lib/supabase'
 import type { RegistrationStatus, TeamRegistration } from '@/types/domain'
 import { AppError, toAppError } from './errors'
@@ -16,7 +16,7 @@ import { AppError, toAppError } from './errors'
 export const TEAM_PHOTO_BUCKET = 'team-photos'
 export const isRegistrationAvailable = Boolean(supabase)
 
-export type SubmitStage = 'saving' | 'uploading' | 'finalising'
+export type SubmitStage = 'saving' | 'finalising'
 
 interface PostgrestLikeError {
   code?: string
@@ -40,52 +40,24 @@ function client(): SupabaseClient {
 }
 
 /**
- * Full submission. Resolves only after everything is persisted:
- *  1. team + 13 players are inserted in one database transaction;
- *  2. the optional photo is uploaded to `<registration id>/team-photo.<ext>`;
- *  3. the photo path is verified and saved.
- * If step 2 or 3 fails, the registration is rolled back and an error is thrown.
+ * Full submission. Resolves once the team and players are persisted.
+ * The photo upload step has been removed from the public registration flow.
  */
 export async function submitTeamRegistration(
   submission: RegistrationSubmission,
-  photo: File | null,
   onStage?: (stage: SubmitStage) => void,
 ): Promise<{ id: string }> {
   const db = client()
-  if (!photo) throw new AppError('A team photo is required. Please upload a team photo before registering.')
-  const ext = photoExtension(photo)
-  if (!ext) throw new AppError('Only JPG, JPEG or PNG images are allowed.')
 
   onStage?.('saving')
   const { data, error } = await db.rpc('submit_team_registration', {
     p_team: submission.team,
     p_players: submission.players,
-    p_with_photo: Boolean(photo),
+    p_with_photo: false,
   })
   if (error) throw registrationError(error)
-  const id = data as string
-  if (!photo || !ext) return { id }
-
-  const path = `${id}/team-photo.${ext}`
-  try {
-    onStage?.('uploading')
-    const upload = await db.storage
-      .from(TEAM_PHOTO_BUCKET)
-      .upload(path, photo, { contentType: photoContentType(ext), upsert: false, cacheControl: '3600' })
-    if (upload.error) throw new AppError(`The team photo could not be uploaded (${upload.error.message}).`)
-
-    onStage?.('finalising')
-    const complete = () => db.rpc('complete_team_registration_photo', { p_registration_id: id, p_photo_path: path })
-    let result = await complete()
-    if (result.error) result = await complete()
-    if (result.error) throw registrationError(result.error)
-  } catch (e) {
-    // Roll back so no registration is left without the photo the team submitted.
-    await db.rpc('discard_team_registration', { p_registration_id: id })
-    const reason = e instanceof Error ? e.message : 'The team photo could not be saved.'
-    throw new AppError(`${reason} Your registration was not saved — please try again.`)
-  }
-  return { id }
+  onStage?.('finalising')
+  return { id: data as string }
 }
 
 /* ------------------------------------------------------------------ */
@@ -103,11 +75,11 @@ interface RegistrationRow {
   team_name: string
   email: string
   contact_phone: string
-  address_line1: string
+  address_line1: string | null
   address_line2: string | null
-  city: string
-  state: string
-  pin_code: string
+  city: string | null
+  state: string | null
+  pin_code: string | null
   photo_path: string | null
   awaiting_photo: boolean
   status: RegistrationStatus

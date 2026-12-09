@@ -17,11 +17,6 @@ const validForm = (): RegistrationForm => ({
   teamName: '  Kadapa   Kings ',
   email: ' Captain@Example.COM ',
   contactPhone: '+91 98765-43210',
-  addressLine1: '12, Main Road',
-  addressLine2: '',
-  city: 'Kadapa',
-  state: 'Andhra Pradesh',
-  pinCode: '516001',
   players: Array.from({ length: PLAYER_COUNT }, (_, i) => ({ name: `Player ${i + 1}`, phone: `98765432${String(i).padStart(2, '0')}` })),
 })
 
@@ -65,24 +60,18 @@ describe('validateRegistration', () => {
     expect(errors.teamName).toBeTruthy()
     expect(errors.email).toBeTruthy()
     expect(errors.contactPhone).toBeTruthy()
-    expect(errors.addressLine1).toBeTruthy()
-    expect(errors.city).toBeTruthy()
-    expect(errors.state).toBeTruthy()
-    expect(errors.pinCode).toBeTruthy()
-    expect(errors.addressLine2).toBeUndefined()
     // No player errors because all rows are empty.
     const playerErrors = Object.keys(errors).filter((k) => k.startsWith('players.'))
     expect(playerErrors).toHaveLength(0)
   })
-  it('flags invalid email, phone, PIN and player numbers', () => {
+  it('flags invalid email, phone and player numbers', () => {
     const form = validForm()
     form.email = 'not-an-email'
     form.contactPhone = '12345'
-    form.pinCode = '000000'
     form.players[4].phone = '1234567890'
     form.players[10].name = 'A'
     const errors = validateRegistration(form)
-    expect(Object.keys(errors).sort()).toEqual(['contactPhone', 'email', 'pinCode', 'players.10.name', 'players.4.phone'])
+    expect(Object.keys(errors).sort()).toEqual(['contactPhone', 'email', 'players.10.name', 'players.4.phone'])
   })
 })
 
@@ -93,11 +82,6 @@ describe('toSubmission', () => {
       teamName: 'Kadapa Kings',
       email: 'captain@example.com',
       contactPhone: '9876543210',
-      addressLine1: '12, Main Road',
-      addressLine2: null,
-      city: 'Kadapa',
-      state: 'Andhra Pradesh',
-      pinCode: '516001',
     })
     expect(players).toHaveLength(13)
     expect(players[0]).toEqual({ name: 'Player 1', phone: '9876543200' })

@@ -44,8 +44,9 @@ export const NAV_ITEMS = [
 
 /** Tournament contact numbers (displayed in footer and About page). */
 export const CONTACT_NUMBERS = [
-  { label: 'Organiser', value: '6383392960' },
+  { label: 'Organiser', value: '7019213132' },
   { label: 'Support', value: '9666442022' },
+  { label: 'Coordinator', value: '9550724801' },
 ] as const
 
 /** Registration fee displayed on the registration form. */
