@@ -94,7 +94,7 @@ begin
   if v_line2 is not null and char_length(v_line2) > 120 then
     raise exception 'Address line 2 must be at most 120 characters.' using errcode = '22023';
   end if;
-  if v_pin is not null and v_pin !~ '^[1-9][0-9]{5}$' then
+  if nullif(v_pin, '') is not null and v_pin !~ '^[1-9][0-9]{5}$' then
     raise exception 'Enter a valid 6-digit PIN code.' using errcode = '22023';
   end if;
 
