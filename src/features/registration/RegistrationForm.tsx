@@ -2,9 +2,11 @@ import { CircleExclamationPoint, Minus, Plus, Send } from 'lucide-react'
 import { useMemo, useRef, useState, type ChangeEvent, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Field, Input } from '@/components/ui/field'
+import { Field, Input, Select } from '@/components/ui/field'
 import { submitTeamRegistration, type SubmitStage } from '@/data/registrations'
 import { cn, getErrorMessage } from '@/lib/utils'
+import { INDIAN_STATES } from './indianStates'
+import { PhotoUpload } from './PhotoUpload'
 import { RegistrationFee } from './RegistrationFee'
 import {
   MAX_PLAYERS,
@@ -16,6 +18,7 @@ import {
   normalizeIndianMobile,
   toSubmission,
   validateField,
+  validatePhotoPresence,
   validateRegistration,
   type FieldKey,
   type FormErrors,
@@ -28,11 +31,14 @@ export const REGISTRATION_SECTIONS = [
   { id: 'reg-team', title: 'Team Information' },
   { id: 'reg-roster', title: 'Player Roster' },
   { id: 'reg-contact', title: 'Contact Details' },
+  { id: 'reg-address', title: 'Address Details' },
+  { id: 'reg-photo-section', title: 'Team Photo' },
   { id: 'reg-submit', title: 'Register' },
 ] as const
 
 const STAGE_LABEL: Record<SubmitStage, string> = {
   saving: 'Saving registration…',
+  uploading: 'Uploading team photo…',
   finalising: 'Finalising…',
 }
 
@@ -93,6 +99,7 @@ interface RegistrationFormProps {
 export function RegistrationForm({ onSuccess }: RegistrationFormProps) {
   const [form, setForm] = useState<FormState>(emptyRegistrationForm)
   const [errors, setErrors] = useState<FormErrors>({})
+  const [photo, setPhoto] = useState<File | null>(null)
   const [stage, setStage] = useState<SubmitStage | null>(null)
   const [submitError, setSubmitError] = useState<string | null>(null)
   const busy = useRef(false)
@@ -118,7 +125,7 @@ export function RegistrationForm({ onSuccess }: RegistrationFormProps) {
     if (errors[fk]) setError(fk, validateField(fk, next))
   }
 
-  function blur(key: FieldKey) {
+  function blur(key: Exclude<FieldKey, 'photo'>) {
     // Only show "required" messages once the user has typed something or submitted.
     const error = validateField(key, form)
     const value = key.startsWith('players.')
@@ -162,8 +169,10 @@ export function RegistrationForm({ onSuccess }: RegistrationFormProps) {
     e.preventDefault()
     if (busy.current) return
     const found: FormErrors = { ...validateRegistration(form) }
+    const photoError = photo ? validatePhotoPresence(photo) : null
+    if (photoError) found.photo = photoError
     setErrors(found)
-    const dynamicOrder: FieldKey[] = fieldOrderForPlayers(form.players.length)
+    const dynamicOrder: FieldKey[] = [...fieldOrderForPlayers(form.players.length), 'photo']
     const invalid = dynamicOrder.filter((k) => found[k])
     if (invalid.length) {
       setSubmitError(`Please fix ${invalid.length} highlighted field${invalid.length === 1 ? '' : 's'} before registering.`)
@@ -177,7 +186,7 @@ export function RegistrationForm({ onSuccess }: RegistrationFormProps) {
     setSubmitError(null)
     try {
       const submission = toSubmission(form)
-      const { id } = await submitTeamRegistration(submission, setStage)
+      const { id } = await submitTeamRegistration(submission, photo, setStage)
       toast.success('Registration submitted')
       onSuccess({ id, teamName: submission.team.teamName, email: submission.team.email })
     } catch (err) {
@@ -384,6 +393,62 @@ export function RegistrationForm({ onSuccess }: RegistrationFormProps) {
             />
           </Field>
         </div>
+      </FormSection>
+
+      <FormSection id="reg-address" step={4} title="Address Details" description="Optional — only fill this in if you want to share your team’s location.">
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field id={fieldId('addressLine1')} label="Street address" optional error={errors.addressLine1} className="sm:col-span-2">
+            <Input {...teamInput('addressLine1', { maxLength: 120, autoComplete: 'address-line1', placeholder: 'House / building, street' })} />
+          </Field>
+          <Field id={fieldId('addressLine2')} label="Street address line 2" optional error={errors.addressLine2} className="sm:col-span-2">
+            <Input {...teamInput('addressLine2', { maxLength: 120, autoComplete: 'address-line2', placeholder: 'Area, landmark' })} />
+          </Field>
+          <Field id={fieldId('city')} label="City" optional error={errors.city}>
+            <Input {...teamInput('city', { maxLength: 60, autoComplete: 'address-level2', placeholder: 'e.g. Kadapa' })} />
+          </Field>
+          <Field id={fieldId('state')} label="State" optional error={errors.state}>
+            <Select
+              id={fieldId('state')}
+              value={form.state}
+              autoComplete="address-level1"
+              disabled={submitting}
+              onChange={(e) => {
+                setTeamField('state', e.target.value)
+                setError('state', validateField('state', { ...form, state: e.target.value }))
+              }}
+              aria-invalid={Boolean(errors.state)}
+              aria-describedby={describedBy('state', errors)}
+              className={cn(!form.state && 'text-fog-500')}
+            >
+              <option value="">
+                Select state
+              </option>
+              {INDIAN_STATES.map((s) => (
+                <option key={s} value={s} className="text-fog-50">
+                  {s}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field id={fieldId('pinCode')} label="PIN code" optional error={errors.pinCode}>
+            <Input
+              {...teamInput('pinCode', { inputMode: 'numeric', maxLength: 6, autoComplete: 'postal-code', placeholder: '516001' })}
+              onChange={(e) => setTeamField('pinCode', e.target.value.replace(/\D/g, '').slice(0, 6))}
+              className="tabular-nums"
+            />
+          </Field>
+        </div>
+      </FormSection>
+
+      <FormSection id="reg-photo-section" step={5} title="Team Photo" description="Optional — upload one group photo of your squad.">
+        <PhotoUpload
+          id={fieldId('photo')}
+          file={photo}
+          error={errors.photo}
+          disabled={submitting}
+          onChange={setPhoto}
+          onError={(message) => setError('photo', message)}
+        />
       </FormSection>
 
       <section id="reg-submit" aria-label="Register" className="scroll-mt-28 rounded-panel border border-volt-400/15 bg-linear-to-br from-ink-800 to-ink-900 p-5 shadow-card sm:p-7">

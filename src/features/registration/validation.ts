@@ -25,23 +25,38 @@ export interface RegistrationForm {
   teamName: string
   email: string
   contactPhone: string
+  addressLine1: string
+  addressLine2: string
+  city: string
+  state: string
+  pinCode: string
   players: PlayerEntry[]
 }
 
 export type TeamField = Exclude<keyof RegistrationForm, 'players'>
 export type PlayerField = `players.${number}.${keyof PlayerEntry}`
-export type FieldKey = TeamField | PlayerField
+export type FieldKey = TeamField | PlayerField | 'photo'
 export type FormErrors = Partial<Record<FieldKey, string>>
 
 /** Order used to focus the first invalid field after a failed submit.
  *  Player count is variable so we build this dynamically in validateRegistration. */
-export const FIELD_ORDER_BASE: FieldKey[] = ['teamName', 'email', 'contactPhone']
+export const FIELD_ORDER_BASE: FieldKey[] = [
+  'teamName',
+  'email',
+  'contactPhone',
+  'addressLine1',
+  'addressLine2',
+  'city',
+  'state',
+  'pinCode',
+  'photo',
+]
 
 export function fieldOrderForPlayers(count: number): FieldKey[] {
   const playerFields = Array.from({ length: count }, (_, i) =>
     [`players.${i}.name`, `players.${i}.phone`] as PlayerField[],
   ).flat()
-  return ['teamName', ...playerFields, 'email', 'contactPhone']
+  return ['teamName', ...playerFields, 'email', 'contactPhone', 'addressLine1', 'addressLine2', 'city', 'state', 'pinCode', 'photo']
 }
 
 /** Legacy alias kept for components that read FIELD_ORDER at module level.
@@ -53,6 +68,11 @@ export function emptyRegistrationForm(): RegistrationForm {
     teamName: '',
     email: '',
     contactPhone: '',
+    addressLine1: '',
+    addressLine2: '',
+    city: '',
+    state: '',
+    pinCode: '',
     players: Array.from({ length: INITIAL_PLAYER_ROWS }, () => ({ name: '', phone: '' })),
   }
 }
@@ -99,7 +119,18 @@ function mobileError(value: string, label: string) {
   return isIndianMobile(value) ? null : 'Enter a valid 10-digit Indian mobile number (starts with 6–9).'
 }
 
-export function validateField(key: FieldKey, form: RegistrationForm): string | null {
+/** True when no address field has been touched (all are optional together). */
+function isAddressEmpty(form: RegistrationForm) {
+  return (
+    !form.addressLine1.trim() &&
+    !form.addressLine2.trim() &&
+    !form.city.trim() &&
+    !form.state.trim() &&
+    !form.pinCode.trim()
+  )
+}
+
+export function validateField(key: Exclude<FieldKey, 'photo'>, form: RegistrationForm): string | null {
   const player = /^players\.(\d+)\.(name|phone)$/.exec(key)
   if (player) {
     const index = Number(player[1])
@@ -121,6 +152,23 @@ export function validateField(key: FieldKey, form: RegistrationForm): string | n
     }
     case 'contactPhone':
       return mobileError(form.contactPhone, 'Team contact number')
+    case 'addressLine1':
+      // Address is optional as a whole. Only validate required fields when the user started filling it.
+      if (isAddressEmpty(form)) return null
+      return lengthError(form.addressLine1, 'Address', 3, 120)
+    case 'addressLine2':
+      if (!form.addressLine2.trim()) return null
+      return cleanText(form.addressLine2).length > 120 ? 'Address line 2 must be at most 120 characters.' : null
+    case 'city':
+      if (isAddressEmpty(form)) return null
+      return lengthError(form.city, 'City', 2, 60)
+    case 'state':
+      if (isAddressEmpty(form)) return null
+      return cleanText(form.state) ? null : 'Select a state.'
+    case 'pinCode':
+      if (isAddressEmpty(form)) return null
+      if (!form.pinCode.trim()) return 'PIN code is required.'
+      return isIndianPin(form.pinCode) ? null : 'Enter a valid 6-digit PIN code.'
   }
   return null
 }
@@ -129,6 +177,7 @@ export function validateRegistration(form: RegistrationForm): FormErrors {
   const errors: FormErrors = {}
   const dynamicFieldOrder = fieldOrderForPlayers(form.players.length)
   for (const key of dynamicFieldOrder) {
+    if (key === 'photo') continue
     const error = validateField(key, form)
     if (error) errors[key] = error
   }
@@ -189,22 +238,35 @@ export interface RegistrationSubmission {
     teamName: string
     email: string
     contactPhone: string
+    addressLine1: string | null
+    addressLine2: string | null
+    city: string | null
+    state: string | null
+    pinCode: string | null
   }
   players: { name: string; phone: string }[]
 }
 
 /** Normalised payload sent to `submit_team_registration()`.
- *  Empty player rows are dropped; only fully completed rows are included. */
+ *  Empty player rows are dropped; only fully completed rows are included.
+ *  Address fields are omitted entirely when the whole address block is left blank. */
 export function toSubmission(form: RegistrationForm): RegistrationSubmission {
   const players = form.players
     .filter((p) => !isEmptyPlayer(p))
     .map((p) => ({ name: cleanText(p.name), phone: normalizeIndianMobile(p.phone) }))
+
+  const includeAddress = !isAddressEmpty(form)
 
   return {
     team: {
       teamName: cleanText(form.teamName),
       email: form.email.trim().toLowerCase(),
       contactPhone: normalizeIndianMobile(form.contactPhone),
+      addressLine1: includeAddress ? cleanText(form.addressLine1) : null,
+      addressLine2: includeAddress ? cleanText(form.addressLine2) || null : null,
+      city: includeAddress ? cleanText(form.city) : null,
+      state: includeAddress ? cleanText(form.state) : null,
+      pinCode: includeAddress ? form.pinCode.replace(/\s/g, '') : null,
     },
     players,
   }

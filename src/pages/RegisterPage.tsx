@@ -159,6 +159,8 @@ function SectionGuide() {
           <ul className="mt-2 grid list-disc gap-1 pl-4 marker:text-volt-400">
             <li>Names and mobile numbers of your players (up to {PLAYER_COUNT})</li>
             <li>Team email and contact number</li>
+            <li>Team address and PIN code (optional)</li>
+            <li>A team photo (optional, max 5 MB)</li>
           </ul>
         </div>
       </div>

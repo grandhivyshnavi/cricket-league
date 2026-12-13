@@ -17,6 +17,11 @@ const validForm = (): RegistrationForm => ({
   teamName: '  Kadapa   Kings ',
   email: ' Captain@Example.COM ',
   contactPhone: '+91 98765-43210',
+  addressLine1: '12, Main Road',
+  addressLine2: '',
+  city: 'Kadapa',
+  state: 'Andhra Pradesh',
+  pinCode: '516001',
   players: Array.from({ length: PLAYER_COUNT }, (_, i) => ({ name: `Player ${i + 1}`, phone: `98765432${String(i).padStart(2, '0')}` })),
 })
 
@@ -82,18 +87,28 @@ describe('toSubmission', () => {
       teamName: 'Kadapa Kings',
       email: 'captain@example.com',
       contactPhone: '9876543210',
+      addressLine1: '12, Main Road',
+      addressLine2: null,
+      city: 'Kadapa',
+      state: 'Andhra Pradesh',
+      pinCode: '516001',
     })
     expect(players).toHaveLength(13)
     expect(players[0]).toEqual({ name: 'Player 1', phone: '9876543200' })
   })
 })
 
-describe('registration without address or photo', () => {
-  it('validates and submits a team with only name, contact and roster', () => {
+describe('optional address and photo', () => {
+  it('allows registration when the whole address block is left blank', () => {
     const form: RegistrationForm = {
       teamName: 'Kadapa Kings',
       email: 'captain@example.com',
       contactPhone: '9876543210',
+      addressLine1: '',
+      addressLine2: '',
+      city: '',
+      state: '',
+      pinCode: '',
       players: [
         { name: 'Rahul', phone: '9876543201' },
         { name: 'Vijay', phone: '9876543202' },
@@ -107,10 +122,33 @@ describe('registration without address or photo', () => {
       teamName: 'Kadapa Kings',
       email: 'captain@example.com',
       contactPhone: '9876543210',
+      addressLine1: null,
+      addressLine2: null,
+      city: null,
+      state: null,
+      pinCode: null,
     })
     expect(players).toHaveLength(2)
-    expect('addressLine1' in team).toBe(false)
-    expect('photo' in team).toBe(false)
+  })
+
+  it('flags invalid address fields when the user starts filling the block', () => {
+    const form: RegistrationForm = {
+      teamName: 'Kadapa Kings',
+      email: 'captain@example.com',
+      contactPhone: '9876543210',
+      addressLine1: '12',
+      addressLine2: '',
+      city: '',
+      state: '',
+      pinCode: '000000',
+      players: [{ name: 'Rahul', phone: '9876543201' }],
+    }
+
+    const errors = validateRegistration(form)
+    expect(errors.addressLine1).toMatch(/at least 3 characters/)
+    expect(errors.city).toBeTruthy()
+    expect(errors.state).toBeTruthy()
+    expect(errors.pinCode).toMatch(/valid 6-digit/)
   })
 })
 
