@@ -88,6 +88,32 @@ describe('toSubmission', () => {
   })
 })
 
+describe('registration without address or photo', () => {
+  it('validates and submits a team with only name, contact and roster', () => {
+    const form: RegistrationForm = {
+      teamName: 'Kadapa Kings',
+      email: 'captain@example.com',
+      contactPhone: '9876543210',
+      players: [
+        { name: 'Rahul', phone: '9876543201' },
+        { name: 'Vijay', phone: '9876543202' },
+      ],
+    }
+
+    expect(validateRegistration(form)).toEqual({})
+
+    const { team, players } = toSubmission(form)
+    expect(team).toEqual({
+      teamName: 'Kadapa Kings',
+      email: 'captain@example.com',
+      contactPhone: '9876543210',
+    })
+    expect(players).toHaveLength(2)
+    expect('addressLine1' in team).toBe(false)
+    expect('photo' in team).toBe(false)
+  })
+})
+
 describe('intra-form duplicate player detection', () => {
   it('flags duplicate player identity (same name + same phone) within the form', () => {
     const form = validForm()
