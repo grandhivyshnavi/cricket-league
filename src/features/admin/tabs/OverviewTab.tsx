@@ -28,11 +28,14 @@ export function OverviewTab({ onNavigate }: { onNavigate(tab: AdminTab): void })
   const upcoming = upcomingMatches(matches)
   const now = Date.now()
   const awaiting = upcoming.filter((m) => Date.parse(m.scheduledAt) < now)
+  // Only count teams that are linked to an approved registration so the metric
+  // stays in sync with the Registrations tab.
+  const registeredTeams = teams.filter((t) => t.registrationId)
 
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Metric icon={Shield} label="Teams" value={teams.length} />
+        <Metric icon={Shield} label="Teams" value={registeredTeams.length} />
         <Metric icon={CalendarClock} label="Upcoming" value={upcoming.length} />
         <Metric icon={CircleCheck} label="Completed" value={completedMatches(matches).length} />
         <Metric icon={Swords} label="Awaiting result" value={awaiting.length} tone="warn" />
